@@ -160,7 +160,8 @@
     bg:  '#9bbc0f',
     dot: '#8bac0f',
     mid: '#306230',
-    ink: '#0f380f'
+    ink: '#0f380f',
+    food: '#c1440e'
   };
 
   const canvas = document.getElementById('lcd');
@@ -397,7 +398,7 @@
   function drawFood(f) {
     const x = f.x * CELL;
     const y = TOP + f.y * CELL;
-    ctx.fillStyle = COL.ink;
+    ctx.fillStyle = COL.food;
     ctx.fillRect(x + 1, y + 2, 6, 4);
     ctx.fillRect(x + 2, y + 1, 4, 6);
     ctx.fillStyle = COL.bg;
