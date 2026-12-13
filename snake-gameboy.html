@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GAME BOY · SNAKE</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    min-height:100%;
+    display:flex;align-items:center;justify-content:center;
+    padding:24px;
+    background:radial-gradient(circle at 50% 32%, #3a3a38 0%, #1b1b1a 72%);
+    font-family:"Courier New",Courier,monospace;
+    -webkit-user-select:none;user-select:none;
+    -webkit-tap-highlight-color:transparent;
+  }
+
+  /* ---------- 机身 ---------- */
+  .console{
+    width:min(420px,100%);
+    padding:16px 18px 20px;
+    background:linear-gradient(165deg,#f6f1e3 0%,#e9e4d3 45%,#d8d2bf 100%);
+    border-radius:12px 12px 58px 12px;
+    box-shadow:
+      inset 0 2px 0 rgba(255,255,255,.7),
+      inset 0 -10px 22px rgba(120,112,92,.18),
+      0 20px 42px rgba(0,0,0,.55);
+  }
+
+  /* ---------- 屏幕外框 ---------- */
+  .bezel{
+    padding:10px 12px 12px;
+    background:#4a4a44;
+    border-radius:8px 8px 30px 8px;
+    box-shadow:
+      inset 0 3px 9px rgba(0,0,0,.55),
+      inset 0 -1px 0 rgba(255,255,255,.06);
+  }
+  .bezel-top{
+    display:flex;justify-content:space-between;align-items:center;
+    margin-bottom:8px;
+    font-size:7px;letter-spacing:.9px;text-transform:uppercase;
+    color:#9e9e93;white-space:nowrap;
+  }
+  .battery{display:flex;align-items:center;gap:5px}
+  .led{
+    width:7px;height:7px;border-radius:50%;
+    background:#cf3a2b;
+    box-shadow:0 0 5px rgba(230,80,60,.9), inset 0 -1px 1px rgba(0,0,0,.45);
+  }
+
+  /* ---------- 液晶屏 ---------- */
+  .screen{
+    width:100%;max-width:320px;margin:0 auto;
+    background:#9bbc0f;
+    border-radius:4px;overflow:hidden;
+    box-shadow:0 0 0 3px #34342f, inset 0 0 18px rgba(15,56,15,.5);
+  }
+  canvas{
+    display:block;width:100%;height:auto;
+    image-rendering:crisp-edges;
+    image-rendering:pixelated;
+    cursor:pointer;
+  }
+  .brand{
+    margin-top:9px;text-align:center;
+    font-size:13px;font-style:italic;font-weight:700;letter-spacing:3px;
+    color:#a9a499;
+  }
+
+  /* ---------- 按键区 ---------- */
+  .controls{
+    display:flex;justify-content:space-between;align-items:center;
+    margin-top:20px;padding:0 8px;
+  }
+
+  .dpad{position:relative;width:96px;height:96px;touch-action:none;cursor:pointer}
+  .dpad .bar{
+    position:absolute;
+    background:linear-gradient(#4b4b45,#2e2e2a);
+    box-shadow:0 2px 0 rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.12);
+  }
+  .dpad .h{left:0;top:32px;width:96px;height:32px;border-radius:5px}
+  .dpad .v{top:0;left:32px;width:32px;height:96px;border-radius:5px}
+  .dpad .hub{
+    position:absolute;left:41px;top:41px;width:14px;height:14px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #4f4f48, #252521);
+  }
+
+  .ab{display:flex;gap:14px;transform:rotate(-18deg)}
+  .btn-ab{
+    width:40px;height:40px;border:0;border-radius:50%;
+    background:linear-gradient(#b23a6b,#8b2950);
+    color:#f4dfe7;font:700 12px/1 "Courier New",monospace;
+    box-shadow:
+      0 3px 0 #5e1b36,
+      inset 0 -2px 4px rgba(0,0,0,.3),
+      inset 0 2px 3px rgba(255,255,255,.25);
+    cursor:pointer;
+  }
+  .btn-ab:active{transform:translateY(2px);box-shadow:0 1px 0 #5e1b36, inset 0 -2px 4px rgba(0,0,0,.3)}
+
+  .pills{display:flex;justify-content:center;gap:14px;margin-top:16px}
+  .pill{
+    width:62px;height:16px;border:0;border-radius:9px;
+    background:linear-gradient(#aca795,#8e8977);
+    color:#39372f;font:700 9px/1 "Courier New",monospace;letter-spacing:.5px;
+    box-shadow:0 2px 0 #6e6a58, inset 0 1px 1px rgba(255,255,255,.45);
+    transform:rotate(-14deg);cursor:pointer;
+  }
+  .pill:active{transform:rotate(-14deg) translateY(1px);box-shadow:0 1px 0 #6e6a58}
+</style>
+</head>
+<body>
+
+<div class="console">
+  <div class="bezel">
+    <div class="bezel-top">
+      <span>DOT MATRIX WITH STEREO SOUND</span>
+      <span class="battery"><i class="led"></i>BATTERY</span>
+    </div>
+    <div class="screen">
+      <canvas id="lcd" width="160" height="144"></canvas>
+    </div>
+    <div class="brand">GAME BOY</div>
+  </div>
+
+  <div class="controls">
+    <div class="dpad" id="dpad">
+      <span class="bar h"></span>
+      <span class="bar v"></span>
+      <span class="hub"></span>
+    </div>
+    <div class="ab">
+      <button class="btn-ab" id="btnB" type="button">B</button>
+      <button class="btn-ab" id="btnA" type="button">A</button>
+    </div>
+  </div>
+
+  <div class="pills">
+    <button class="pill" id="btnSelect" type="button">SELECT</button>
+    <button class="pill" id="btnStart" type="button">START</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================= 屏幕参数 ================= */
+  const W = 160, H = 144;          // 初代 GB 分辨率
+  const CELL = 8;
+  const COLS = 20, ROWS = 16;
+  const TOP = 16;                  // 顶部 HUD 高度
+
+  const COL = {
+    bg:  '#9bbc0f',
+    dot: '#8bac0f',
+    mid: '#306230',
+    ink: '#0f380f'
+  };
+
+  const canvas = document.getElementById('lcd');
+  const ctx = canvas.getContext('2d');
+
+  /* ================= 3x5 像素字体 ================= */
+  const FONT_SRC = {
+    'A': '010,101,111,101,101',
+    'B': '110,101,110,101,110',
+    'C': '011,100,100,100,011',
+    'D': '110,101,101,101,110',
+    'E': '111,100,110,100,111',
+    'F': '111,100,110,100,100',
+    'G': '011,100,101,101,011',
+    'H': '101,101,111,101,101',
+    'I': '111,010,010,010,111',
+    'J': '001,001,001,101,010',
+    'K': '101,101,110,101,101',
+    'L': '100,100,100,100,111',
+    'M': '101,111,111,101,101',
+    'N': '101,111,111,111,101',
+    'O': '010,101,101,101,010',
+    'P': '110,101,110,100,100',
+    'Q': '010,101,101,111,011',
+    'R': '110,101,110,101,101',
+    'S': '011,100,010,001,110',
+    'T': '111,010,010,010,010',
+    'U': '101,101,101,101,111',
+    'V': '101,101,101,101,010',
+    'W': '101,101,111,111,101',
+    'X': '101,101,010,101,101',
+    'Y': '101,101,010,010,010',
+    'Z': '111,001,010,100,111',
+    '0': '111,101,101,101,111',
+    '1': '010,110,010,010,111',
+    '2': '111,001,111,100,111',
+    '3': '111,001,011,001,111',
+    '4': '101,101,111,001,001',
+    '5': '111,100,111,001,111',
+    '6': '111,100,111,101,111',
+    '7': '111,001,001,010,010',
+    '8': '111,101,111,101,111',
+    '9': '111,101,111,001,111',
+    ' ': '000,000,000,000,000',
+    '!': '010,010,010,000,010',
+    '-': '000,000,111,000,000',
+    '.': '000,000,000,000,010',
+    ':': '000,010,000,010,000',
+    '/': '001,001,010,100,100',
+    '?': '111,001,011,000,010'
+  };
+
+  const GLYPH = {};
+  for (const ch in FONT_SRC) GLYPH[ch] = FONT_SRC[ch].split(',');
+
+  function textWidth(str, scale) {
+    scale = scale || 1;
+    str = String(str).toUpperCase();
+    return str.length * 4 * scale - scale;
+  }
+
+  function drawText(str, x, y, color, scale) {
+    scale = scale || 1;
+    str = String(str).toUpperCase();
+    ctx.fillStyle = color;
+    let cx = x;
+    for (let i = 0; i < str.length; i++) {
+      const g = GLYPH[str[i]] || GLYPH['?'];
+      for (let r = 0; r < 5; r++) {
+        const row = g[r];
+        for (let c = 0; c < 3; c++) {
+          if (row[c] === '1') ctx.fillRect(cx + c * scale, y + r * scale, scale, scale);
+        }
+      }
+      cx += 4 * scale;
+    }
+  }
+
+  function drawTextC(str, cx, y, color, scale) {
+    scale = scale || 1;
+    drawText(str, Math.round(cx - textWidth(str, scale) / 2), y, color, scale);
+  }
+
+  function pad(n, len) {
+    let s = String(Math.max(0, Math.min(99999, n | 0)));
+    while (s.length < len) s = '0' + s;
+    return s;
+  }
+
+  /* ================= 游戏状态 ================= */
+  const HI_KEY = 'gb_snake_hi_v1';
+
+  let snake = [];
+  let dir = { x: 1, y: 0 };
+  let pending = [];
+  let food = null;
+  let score = 0;
+  let hiScore = 0;
+  let newRecord = false;
+  let won = false;
+  let state = 'ready';   // ready | playing | paused | over
+  let acc = 0;
+  let last = 0;
+
+  function loadHi() {
+    try {
+      const v = parseInt(localStorage.getItem(HI_KEY), 10);
+      return isNaN(v) ? 0 : v;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function saveHi() {
+    try { localStorage.setItem(HI_KEY, String(hiScore)); } catch (e) { /* 忽略 */ }
+  }
+
+  function reset() {
+    snake = [{ x: 9, y: 8 }, { x: 8, y: 8 }, { x: 7, y: 8 }];
+    dir = { x: 1, y: 0 };
+    pending = [];
+    score = 0;
+    newRecord = false;
+    won = false;
+    acc = 0;
+    food = null;
+    spawnFood();
+  }
+
+  function spawnFood() {
+    const occupied = {};
+    for (let i = 0; i < snake.length; i++) occupied[snake[i].x + ',' + snake[i].y] = true;
+
+    const free = [];
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        if (!occupied[x + ',' + y]) free.push({ x: x, y: y });
+      }
+    }
+    if (free.length === 0) { food = null; return false; }
+    food = free[(Math.random() * free.length) | 0];
+    return true;
+  }
+
+  function tickMs() {
+    return Math.max(75, 140 - Math.floor(score / 50) * 8);
+  }
+
+  function queueDir(x, y) {
+    const ref = pending.length ? pending[pending.length - 1] : dir;
+    if (x === -ref.x && y === -ref.y) return;   // 反向：丢弃
+    if (x === ref.x && y === ref.y) return;     // 同向：跳过
+    if (pending.length >= 2) return;
+    pending.push({ x: x, y: y });
+  }
+
+  function step() {
+    if (pending.length) dir = pending.shift();
+
+    const head = snake[0];
+    const nx = head.x + dir.x;
+    const ny = head.y + dir.y;
+
+    if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) { gameOver(false); return; }
+
+    const grow = !!food && nx === food.x && ny === food.y;
+    const body = grow ? snake : snake.slice(0, snake.length - 1);
+    for (let i = 0; i < body.length; i++) {
+      if (body[i].x === nx && body[i].y === ny) { gameOver(false); return; }
+    }
+
+    snake.unshift({ x: nx, y: ny });
+
+    if (grow) {
+      score += 10;
+      if (!spawnFood()) { gameOver(true); return; }
+    } else {
+      snake.pop();
+    }
+  }
+
+  function gameOver(isWin) {
+    state = 'over';
+    won = !!isWin;
+    newRecord = score > hiScore;
+    if (newRecord) {
+      hiScore = score;
+      saveHi();
+    }
+  }
+
+  function startGame() {
+    reset();
+    state = 'playing';
+    acc = 0;
+    last = performance.now();
+  }
+
+  function toReady() {
+    reset();
+    state = 'ready';
+  }
+
+  function toggleStart() {
+    if (state === 'ready' || state === 'over') {
+      startGame();
+    } else if (state === 'playing') {
+      state = 'paused';
+    } else if (state === 'paused') {
+      state = 'playing';
+      last = performance.now();
+      acc = 0;
+    }
+  }
+
+  function pressDir(x, y) {
+    if (state === 'ready' || state === 'over') startGame();
+    else if (state === 'paused') { state = 'playing'; last = performance.now(); acc = 0; }
+    if (state !== 'playing') return;
+    queueDir(x, y);
+  }
+
+  /* ================= 绘制 ================= */
+  function drawPanel(x, y, w, h) {
+    ctx.fillStyle = COL.bg;
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = COL.ink;
+    ctx.fillRect(x, y, w, 1);
+    ctx.fillRect(x, y + h - 1, w, 1);
+    ctx.fillRect(x, y, 1, h);
+    ctx.fillRect(x + w - 1, y, 1, h);
+  }
+
+  function drawFood(f) {
+    const x = f.x * CELL;
+    const y = TOP + f.y * CELL;
+    ctx.fillStyle = COL.ink;
+    ctx.fillRect(x + 1, y + 2, 6, 4);
+    ctx.fillRect(x + 2, y + 1, 4, 6);
+    ctx.fillStyle = COL.bg;
+    ctx.fillRect(x + 3, y + 3, 1, 1);
+  }
+
+  function drawSnake() {
+    for (let i = snake.length - 1; i >= 0; i--) {
+      const s = snake[i];
+      ctx.fillStyle = (i === 0) ? COL.ink : COL.mid;
+      ctx.fillRect(s.x * CELL + 1, TOP + s.y * CELL + 1, 6, 6);
+    }
+
+    const h = snake[0];
+    const hx = h.x * CELL;
+    const hy = TOP + h.y * CELL;
+    ctx.fillStyle = COL.bg;
+    if (dir.x === 1) {
+      ctx.fillRect(hx + 5, hy + 2, 1, 1);
+      ctx.fillRect(hx + 5, hy + 4, 1, 1);
+    } else if (dir.x === -1) {
+      ctx.fillRect(hx + 2, hy + 2, 1, 1);
+      ctx.fillRect(hx + 2, hy + 4, 1, 1);
+    } else if (dir.y === 1) {
+      ctx.fillRect(hx + 2, hy + 5, 1, 1);
+      ctx.fillRect(hx + 4, hy + 5, 1, 1);
+    } else {
+      ctx.fillRect(hx + 2, hy + 2, 1, 1);
+      ctx.fillRect(hx + 4, hy + 2, 1, 1);
+    }
+  }
+
+  function render(t) {
+    ctx.fillStyle = COL.bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // 点阵底纹
+    ctx.fillStyle = COL.dot;
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        ctx.fillRect(x * CELL, TOP + y * CELL, 1, 1);
+      }
+    }
+
+    // HUD
+    const hi = Math.max(hiScore, score);
+    const hiStr = 'HI ' + pad(hi, 5);
+    drawText('SCORE ' + pad(score, 5), 4, 6, COL.ink, 1);
+    drawText(hiStr, W - 4 - textWidth(hiStr, 1), 6, COL.mid, 1);
+    ctx.fillStyle = COL.dot;
+    ctx.fillRect(2, 14, W - 4, 1);
+
+    if (food) drawFood(food);
+    drawSnake();
+
+    const blink = (Math.floor(t / 400) % 2) === 0;
+
+    if (state === 'ready') {
+      drawPanel(8, 52, 144, 56);
+      drawTextC('SNAKE', 80, 58, COL.ink, 2);
+      if (blink) drawTextC('PRESS START', 80, 78, COL.ink, 1);
+      drawTextC('ARROWS TO MOVE', 80, 90, COL.mid, 1);
+    } else if (state === 'paused') {
+      drawPanel(8, 56, 144, 48);
+      drawTextC('PAUSED', 80, 64, COL.ink, 2);
+      if (blink) drawTextC('PRESS START', 80, 86, COL.ink, 1);
+    } else if (state === 'over') {
+      drawPanel(8, 32, 144, 80);
+      drawTextC(won ? 'YOU WIN!' : 'GAME OVER', 80, 40, COL.ink, 2);
+      drawTextC('SCORE ' + pad(score, 5), 80, 60, COL.mid, 1);
+      drawTextC(newRecord ? 'NEW RECORD!' : 'HI ' + pad(hiScore, 5), 80, 72, COL.mid, 1);
+      if (blink) drawTextC('PRESS START', 80, 90, COL.ink, 1);
+    }
+  }
+
+  /* ================= 主循环 ================= */
+  function frame(t) {
+    if (!last) last = t;
+    let dt = t - last;
+    last = t;
+    if (dt < 0) dt = 0;
+    if (dt > 250) dt = 250;
+
+    if (state === 'playing') {
+      acc += dt;
+      let guard = 0;
+      while (state === 'playing' && acc >= tickMs() && guard++ < 6) {
+        acc -= tickMs();
+        step();
+      }
+      if (state !== 'playing') acc = 0;
+    } else {
+      acc = 0;
+    }
+
+    render(t);
+    requestAnimationFrame(frame);
+  }
+
+  /* ================= 输入 ================= */
+  const DIRS = {
+    ArrowUp: [0, -1],
+    ArrowDown: [0, 1],
+    ArrowLeft: [-1, 0],
+    ArrowRight: [1, 0],
+    w: [0, -1],
+    s: [0, 1],
+    a: [-1, 0],
+    d: [1, 0]
+  };
+
+  window.addEventListener('keydown', function (e) {
+    const k = e.key;
+    const low = k.length === 1 ? k.toLowerCase() : k;
+    const d = DIRS[low];
+    if (d) {
+      e.preventDefault();
+      pressDir(d[0], d[1]);
+      return;
+    }
+    if (k === ' ' || k === 'Enter') {
+      // 按钮获得焦点时交给按钮自身的 click，避免触发两次
+      if (e.target && e.target.tagName === 'BUTTON') return;
+      e.preventDefault();
+      toggleStart();
+      return;
+    }
+    if (low === 'r') {
+      e.preventDefault();
+      toReady();
+    }
+  });
+
+  const dpad = document.getElementById('dpad');
+  dpad.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0) return;   // 忽略右键/中键
+    e.preventDefault();
+    const r = dpad.getBoundingClientRect();
+    const dx = e.clientX - (r.left + r.width / 2);
+    const dy = e.clientY - (r.top + r.height / 2);
+    if (Math.abs(dx) >= Math.abs(dy)) {
+      pressDir(dx > 0 ? 1 : -1, 0);
+    } else {
+      pressDir(0, dy > 0 ? 1 : -1);
+    }
+  });
+
+  function bind(el, fn) {
+    el.addEventListener('click', function (e) {
+      e.currentTarget.blur();
+      fn();
+    });
+  }
+
+  bind(document.getElementById('btnStart'), toggleStart);
+  bind(document.getElementById('btnA'), toggleStart);
+  bind(document.getElementById('btnSelect'), toReady);
+  bind(document.getElementById('btnB'), toReady);
+  bind(canvas, toggleStart);
+
+  // 切到后台自动暂停
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && state === 'playing') state = 'paused';
+  });
+
+  /* ================= 启动 ================= */
+  hiScore = loadHi();
+  toReady();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
